@@ -6,13 +6,13 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://github.com/collin-smith/eks-gitops-observability.git
+    repoURL: https://github.com/caolucl/eks-gitops-observability.git
     targetRevision: main
     path: helm/demo-app
     helm:
       parameters:
         - name: image.repository
-          value: "<account-id>.dkr.ecr.us-east-1.amazonaws.com/eks-gitops-observability/demo-app"
+          value: "006321332454.dkr.ecr.us-east-1.amazonaws.com/eks-gitops-observability/demo-app"
         - name: image.tag
           value: "latest"
         - name: database.url
