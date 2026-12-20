@@ -25,7 +25,7 @@ spec:
           create: true
           name: aws-load-balancer-controller
           annotations:
-            eks.amazonaws.com/role-arn: arn:aws:iam::<account-id>:role/eks-gitops-observability-dev-aws-load-balancer-controller
+            eks.amazonaws.com/role-arn: arn:aws:iam::006321332454:role/eks-gitops-observability-dev-aws-load-balancer-controller
         # Creates the `alb` IngressClass + its IngressClassParams so the
         # demo-app Ingress can reference `ingressClassName: alb`. Both are
         # chart defaults; pinned here to make the dependency explicit.
