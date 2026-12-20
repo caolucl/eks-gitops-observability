@@ -36,7 +36,7 @@ spec:
               memory: 512Mi
         serviceAccount:
           annotations:
-            eks.amazonaws.com/role-arn: arn:aws:iam::<account-id>:role/eks-gitops-observability-dev-karpenter-controller
+            eks.amazonaws.com/role-arn: arn:aws:iam::006321332454role/eks-gitops-observability-dev-karpenter-controller
         settings:
           clusterName: eks-gitops-observability-dev
           # SQS queue from terraform/modules/karpenter. clusterEndpoint is
