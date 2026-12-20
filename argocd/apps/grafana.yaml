@@ -6,7 +6,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://github.com/collin-smith/eks-gitops-observability.git
+    repoURL: https://github.com/caolucl/eks-gitops-observability.git
     targetRevision: main
     path: helm/grafana-dashboards
   destination:
