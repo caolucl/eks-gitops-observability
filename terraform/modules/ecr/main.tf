@@ -7,6 +7,7 @@ resource "aws_ecr_repository" "this" {
   }
 
   tags = var.tags
+  force_delete = true
 }
 
 resource "aws_ecr_lifecycle_policy" "this" {

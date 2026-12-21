@@ -49,7 +49,7 @@ resource "helm_release" "argocd" {
 
   # The same values file argocd/apps/argocd.yaml uses, so the first install
   # and every later Argo CD-driven sync render identical manifests.
-  values = [file("${path.module}/../../../argocd/install/argocd-values.yaml")]
+  values = [file("${path.module}/argocd-values.yaml")]
 
   wait    = true
   timeout = 600
