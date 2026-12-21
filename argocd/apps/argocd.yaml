@@ -1,0 +1,47 @@
+# Argo CD managing itself. Terraform installed it once (terraform/envs/dev/argocd.tf);
+# from then on, upgrades and config changes are Git commits:
+#   - chart version  -> targetRevision below
+#   - configuration  -> argocd/install/argocd-values.yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: argocd
+  namespace: argocd
+  # Before any workload app: if a sync ever needs Argo CD changed first
+  # (e.g. a newer CRD), it lands first.
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+  # No resources-finalizer on purpose: deleting this Application must never
+  # cascade-delete Argo CD's own Deployments out from under itself.
+spec:
+  project: default
+  # Two sources: the upstream chart, plus this repo for its values file
+  # (referenced as $values).
+  sources:
+    - repoURL: https://argoproj.github.io/argo-helm
+      chart: argo-cd
+      # Keep in step with var.argocd_chart_version in terraform/envs/dev.
+      targetRevision: 10.20.12
+      helm:
+        # Must match the Terraform helm_release name, so resource names
+        # (argocd-server, argocd-repo-server, ...) are identical and Argo CD
+        # adopts the bootstrap install instead of creating a second copy.
+        releaseName: argocd
+        valueFiles:
+          - $values/argocd/install/argocd-values.yaml
+    - repoURL: https://github.com/caolucl/eks-gitops-observability.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      # Conservative on purpose: a bad commit shouldn't let Argo CD prune
+      # pieces of itself. Remove leftovers by hand after a chart upgrade.
+      prune: false
+      selfHeal: true
+    syncOptions:
+      # The chart's CRDs (ApplicationSet especially) exceed kubectl's
+      # client-side last-applied annotation limit.
+      - ServerSideApply=true

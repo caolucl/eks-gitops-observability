@@ -1,0 +1,345 @@
+diff --git a/argocd/apps/README.md b/argocd/apps/README.md
+index 8818080..c773b70 100644
+--- a/argocd/apps/README.md
++++ b/argocd/apps/README.md
+@@ -1,7 +1,9 @@
+ # argocd/apps
+ 
+-ArgoCD Application manifests. Apply order doesn't matter to ArgoCD, but
+-roughly: Postgres and demo-app (Stage 4), then Prometheus (Stage 5), then
++ArgoCD Application manifests. Since Stage 9 they are synced by the root
++"app of apps" (`argocd/root-app.yaml`, created by Terraform), so adding a file
++here deploys it and deleting one removes it. Apply order doesn't matter to
++ArgoCD, but roughly: Postgres and demo-app (Stage 4), then Prometheus (Stage 5), then
+ the Grafana dashboards (Stage 6), then Karpenter (Stage 7), then the AWS
+ Load Balancer Controller (Stage 8).
+ 
+@@ -15,6 +17,7 @@ Load Balancer Controller (Stage 8).
+ | `karpenter-nodepool.yaml` | `karpenter/` in this repo (NodePool + EC2NodeClass) | `kube-system` | 7 |
+ | `prometheus-adapter.yaml` | upstream `prometheus-adapter` chart       | `monitoring` | 7     |
+ | `aws-load-balancer-controller.yaml` | upstream `aws-load-balancer-controller` chart | `kube-system` | 8 |
++| `argocd.yaml`             | upstream `argo-cd` chart + `argocd/install/argocd-values.yaml` | `argocd` | 9 |
+ 
+ Grafana itself ships inside `kube-prometheus-stack` — `prometheus.yaml`
+ enables it and its dashboard sidecar; `grafana.yaml` only adds the custom
+@@ -34,3 +37,51 @@ its first sync can beat the controller's admission webhook coming up.
+ 
+ Should also cover the rollback story (see "Open / deferred" in the top-level
+ README) — not just drift detection.
++
++## Stage 9: bootstrap and self-management
++
++`terraform apply` in `terraform/envs/dev` installs Argo CD once (Helm chart,
++values from `argocd/install/argocd-values.yaml`) and creates the root
++Application. From then on:
++
++- **Upgrade Argo CD**: bump `targetRevision` in `argocd.yaml` (and
++  `argocd_chart_version` in Terraform, so a rebuild installs the same version).
++- **Change Argo CD config** (Ingress, params, RBAC...): edit
++  `argocd/install/argocd-values.yaml`.
++- Don't run `helm upgrade argocd` by hand any more: Argo CD's selfHeal would
++  revert it, and the two field managers conflict.
++
++## Tearing down
++
++Some AWS resources are created by controllers in the cluster, not by
++Terraform. `terraform destroy` can't see them, and the ALBs (with their
++security groups) and Karpenter's EC2 instances block VPC deletion. Remove
++them first, while the controllers are still running:
++
++```bash
++# 1. Stop GitOps. Child Applications have no finalizer, so their workloads
++#    keep running but are no longer self-healed (nothing re-creates what you
++#    delete next).
++kubectl -n argocd delete application root
++
++# 2. Karpenter terminates the EC2 instances it launched.
++kubectl delete nodepool --all
++
++# 3. The AWS Load Balancer Controller deletes the ALBs.
++kubectl delete ingress -A --all
++
++# 4. Wait until both are gone.
++aws elbv2 describe-load-balancers --query 'LoadBalancers[].LoadBalancerName'
++kubectl get nodes -l karpenter.sh/nodepool
++
++# 5. Now Terraform can remove everything else.
++terraform -chdir=terraform/envs/dev destroy
++```
++
++EBS volumes from PersistentVolumeClaims don't block the destroy, but they can
++be left behind and keep billing. Check afterwards:
++
++```bash
++aws ec2 describe-volumes --filters Name=tag-key,Values=kubernetes.io/created-for/pvc/name \
++  --query 'Volumes[].[VolumeId,State]'
++```
+diff --git a/argocd/apps/argocd.yaml b/argocd/apps/argocd.yaml
+new file mode 100644
+index 0000000..1458ec0
+--- /dev/null
++++ b/argocd/apps/argocd.yaml
+@@ -0,0 +1,47 @@
++# Argo CD managing itself. Terraform installed it once (terraform/envs/dev/argocd.tf);
++# from then on, upgrades and config changes are Git commits:
++#   - chart version  -> targetRevision below
++#   - configuration  -> argocd/install/argocd-values.yaml
++apiVersion: argoproj.io/v1alpha1
++kind: Application
++metadata:
++  name: argocd
++  namespace: argocd
++  # Before any workload app: if a sync ever needs Argo CD changed first
++  # (e.g. a newer CRD), it lands first.
++  annotations:
++    argocd.argoproj.io/sync-wave: "-1"
++  # No resources-finalizer on purpose: deleting this Application must never
++  # cascade-delete Argo CD's own Deployments out from under itself.
++spec:
++  project: default
++  # Two sources: the upstream chart, plus this repo for its values file
++  # (referenced as $values).
++  sources:
++    - repoURL: https://argoproj.github.io/argo-helm
++      chart: argo-cd
++      # Keep in step with var.argocd_chart_version in terraform/envs/dev.
++      targetRevision: 10.20.12
++      helm:
++        # Must match the Terraform helm_release name, so resource names
++        # (argocd-server, argocd-repo-server, ...) are identical and Argo CD
++        # adopts the bootstrap install instead of creating a second copy.
++        releaseName: argocd
++        valueFiles:
++          - $values/argocd/install/argocd-values.yaml
++    - repoURL: https://github.com/caolucl/eks-gitops-observability.git
++      targetRevision: main
++      ref: values
++  destination:
++    server: https://kubernetes.default.svc
++    namespace: argocd
++  syncPolicy:
++    automated:
++      # Conservative on purpose: a bad commit shouldn't let Argo CD prune
++      # pieces of itself. Remove leftovers by hand after a chart upgrade.
++      prune: false
++      selfHeal: true
++    syncOptions:
++      # The chart's CRDs (ApplicationSet especially) exceed kubectl's
++      # client-side last-applied annotation limit.
++      - ServerSideApply=true
+diff --git a/argocd/install/argocd-values.yaml b/argocd/install/argocd-values.yaml
+new file mode 100644
+index 0000000..f148e4d
+--- /dev/null
++++ b/argocd/install/argocd-values.yaml
+@@ -0,0 +1,35 @@
++# Values for the argo/argo-cd chart. Used twice, so both render identically:
++#   - terraform/envs/dev/argocd.tf  (first install, Stage 9 bootstrap)
++#   - argocd/apps/argocd.yaml       (Argo CD managing itself afterwards)
++# Change this file + commit; Argo CD applies it to itself.
++
++global:
++  # Chart default is "argocd.example.com", which ends up as the Ingress host
++  # rule -- the ALB would then 404 on its own DNS name. Empty = no host rule,
++  # match any hostname. Set a real domain here once you have one (with ACM).
++  domain: ""
++
++configs:
++  params:
++    # argocd-server serves plain HTTP; TLS (when added) terminates at the ALB.
++    server.insecure: true
++
++server:
++  ingress:
++    enabled: true
++    # Plain Ingress. "aws" mode adds a gRPC route that needs an HTTPS listener;
++    # without one, use `argocd login <host> --grpc-web --plaintext`.
++    controller: generic
++    ingressClassName: alb
++    path: /
++    pathType: Prefix
++    annotations:
++      alb.ingress.kubernetes.io/scheme: internet-facing
++      alb.ingress.kubernetes.io/target-type: ip
++      alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}]'
++      alb.ingress.kubernetes.io/backend-protocol: HTTP
++      alb.ingress.kubernetes.io/healthcheck-path: /healthz
++      alb.ingress.kubernetes.io/success-codes: "200"
++      # The login travels over plain HTTP to the ALB -- keep this locked to
++      # your own IP (curl ifconfig.me). Replace before applying.
++      alb.ingress.kubernetes.io/inbound-cidrs: 203.0.113.4/32
+diff --git a/argocd/root-app.yaml b/argocd/root-app.yaml
+new file mode 100644
+index 0000000..6c99c15
+--- /dev/null
++++ b/argocd/root-app.yaml
+@@ -0,0 +1,32 @@
++# Root "app of apps". Created once by Terraform (terraform/envs/dev/argocd.tf);
++# it syncs every Application manifest in argocd/apps/ -- so adding a file there
++# deploys it, and deleting one removes it. No more `kubectl apply` per app.
++#
++# This file deliberately lives outside argocd/apps/, so the root app doesn't
++# try to manage itself.
++apiVersion: argoproj.io/v1alpha1
++kind: Application
++metadata:
++  name: root
++  namespace: argocd
++  # Deleting the root app (e.g. on `terraform destroy`) deletes the child
++  # Application objects too. Whether a child's *resources* go with it depends
++  # on that child's own finalizer -- see "Tearing down" in argocd/apps/README.md.
++  finalizers:
++    - resources-finalizer.argocd.argoproj.io
++spec:
++  project: default
++  source:
++    repoURL: https://github.com/caolucl/eks-gitops-observability.git
++    targetRevision: main
++    path: argocd/apps
++    directory:
++      # Only *.yaml/*.json are parsed; README.md is ignored.
++      recurse: false
++  destination:
++    server: https://kubernetes.default.svc
++    namespace: argocd
++  syncPolicy:
++    automated:
++      prune: true
++      selfHeal: true
+diff --git a/terraform/envs/dev/argocd.tf b/terraform/envs/dev/argocd.tf
+new file mode 100644
+index 0000000..6b12c7f
+--- /dev/null
++++ b/terraform/envs/dev/argocd.tf
+@@ -0,0 +1,74 @@
++# Stage 9: Argo CD bootstrap.
++#
++# Terraform does exactly two Kubernetes things, once:
++#   1. installs Argo CD from its Helm chart (helm_release.argocd)
++#   2. creates the root Application (kubectl_manifest.argocd_root_app), which
++#      syncs every Application in argocd/apps/ -- including argocd/apps/argocd.yaml,
++#      through which Argo CD then manages its own chart and values from Git.
++#
++# After the first apply, Argo CD owns itself: change argocd/install/argocd-values.yaml
++# or the chart version in argocd/apps/argocd.yaml, commit, and Argo CD rolls it
++# out. That's why helm_release.argocd ignores all changes -- otherwise
++# Terraform and Argo CD would fight over the same objects.
++
++# Both providers authenticate with a short-lived token from `aws eks get-token`,
++# as the same IAM identity that runs Terraform (the cluster creator, which EKS
++# grants cluster-admin by default). Requires the AWS CLI on the machine running
++# Terraform.
++provider "helm" {
++  kubernetes = {
++    host                   = module.eks.cluster_endpoint
++    cluster_ca_certificate = base64decode(module.eks.cluster_certificate_authority_data)
++    exec = {
++      api_version = "client.authentication.k8s.io/v1beta1"
++      command     = "aws"
++      args        = ["eks", "get-token", "--cluster-name", module.eks.cluster_name, "--region", var.aws_region]
++    }
++  }
++}
++
++provider "kubectl" {
++  host                   = module.eks.cluster_endpoint
++  cluster_ca_certificate = base64decode(module.eks.cluster_certificate_authority_data)
++  load_config_file       = false
++
++  exec {
++    api_version = "client.authentication.k8s.io/v1beta1"
++    command     = "aws"
++    args        = ["eks", "get-token", "--cluster-name", module.eks.cluster_name, "--region", var.aws_region]
++  }
++}
++
++resource "helm_release" "argocd" {
++  name             = "argocd"
++  repository       = "https://argoproj.github.io/argo-helm"
++  chart            = "argo-cd"
++  version          = var.argocd_chart_version # keep in step with argocd/apps/argocd.yaml
++  namespace        = "argocd"
++  create_namespace = true
++
++  # The same values file argocd/apps/argocd.yaml uses, so the first install
++  # and every later Argo CD-driven sync render identical manifests.
++  values = [file("${path.module}/../../../argocd/install/argocd-values.yaml")]
++
++  wait    = true
++  timeout = 600
++
++  lifecycle {
++    # Install once; from then on Argo CD manages its own release.
++    ignore_changes = all
++  }
++
++  # Nodes (and their IAM/CNI policies) must exist before any pod can start.
++  depends_on = [module.eks]
++}
++
++resource "kubectl_manifest" "argocd_root_app" {
++  yaml_body = file("${path.module}/../../../argocd/root-app.yaml")
++
++  # On destroy, wait for the root app's finalizer to finish deleting the child
++  # Applications before Terraform uninstalls Argo CD itself.
++  wait = true
++
++  depends_on = [helm_release.argocd]
++}
+diff --git a/terraform/envs/dev/outputs.tf b/terraform/envs/dev/outputs.tf
+index 013fe00..1ae04be 100644
+--- a/terraform/envs/dev/outputs.tf
++++ b/terraform/envs/dev/outputs.tf
+@@ -37,3 +37,14 @@ output "karpenter_node_role_name" {
+ output "alb_controller_role_arn" {
+   value = module.alb_controller.controller_role_arn
+ }
++
++# Stage 9
++output "argocd_admin_password_command" {
++  description = "Prints the initial Argo CD admin password"
++  value       = "kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d; echo"
++}
++
++output "argocd_url_command" {
++  description = "Prints the Argo CD ALB hostname once the AWS Load Balancer Controller has provisioned it"
++  value       = "kubectl -n argocd get ingress argocd-server -o jsonpath='{.status.loadBalancer.ingress[0].hostname}'; echo"
++}
+diff --git a/terraform/envs/dev/variables.tf b/terraform/envs/dev/variables.tf
+index a0a48b5..4cdf8fc 100644
+--- a/terraform/envs/dev/variables.tf
++++ b/terraform/envs/dev/variables.tf
+@@ -73,3 +73,9 @@ variable "ecr_repository_name" {
+   type    = string
+   default = "eks-gitops-observability/demo-app"
+ }
++
++variable "argocd_chart_version" {
++  description = "argo/argo-cd Helm chart version for the bootstrap install. Only used on the first apply -- afterwards Argo CD manages itself, so bump targetRevision in argocd/apps/argocd.yaml instead (and this, to keep a rebuild identical)."
++  type        = string
++  default     = "10.20.12"
++}
+diff --git a/terraform/envs/dev/versions.tf b/terraform/envs/dev/versions.tf
+index ab4811e..8fc4e09 100644
+--- a/terraform/envs/dev/versions.tf
++++ b/terraform/envs/dev/versions.tf
+@@ -6,6 +6,19 @@ terraform {
+       source  = "hashicorp/aws"
+       version = ">= 5.0"
+     }
++    # Stage 9: bootstrap Argo CD (argocd.tf).
++    helm = {
++      source  = "hashicorp/helm"
++      version = "~> 3.0"
++    }
++    # alekc/kubectl rather than hashicorp/kubernetes' kubernetes_manifest:
++    # kubernetes_manifest looks up the Application CRD at *plan* time, so a
++    # fresh `terraform apply` fails before Argo CD (which ships that CRD) has
++    # been installed. kubectl_manifest defers the lookup to apply time.
++    kubectl = {
++      source  = "alekc/kubectl"
++      version = "~> 2.1"
++    }
+   }
+ 
+   # No remote backend configured yet — state is local. Fine for a single-

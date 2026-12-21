@@ -1,0 +1,32 @@
+# Root "app of apps". Created once by Terraform (terraform/envs/dev/argocd.tf);
+# it syncs every Application manifest in argocd/apps/ -- so adding a file there
+# deploys it, and deleting one removes it. No more `kubectl apply` per app.
+#
+# This file deliberately lives outside argocd/apps/, so the root app doesn't
+# try to manage itself.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root
+  namespace: argocd
+  # Deleting the root app (e.g. on `terraform destroy`) deletes the child
+  # Application objects too. Whether a child's *resources* go with it depends
+  # on that child's own finalizer -- see "Tearing down" in argocd/apps/README.md.
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/caolucl/eks-gitops-observability.git
+    targetRevision: main
+    path: argocd/apps
+    directory:
+      # Only *.yaml/*.json are parsed; README.md is ignored.
+      recurse: false
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
