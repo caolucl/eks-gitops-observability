@@ -73,3 +73,12 @@ variable "ecr_repository_name" {
   type    = string
   default = "eks-gitops-observability/demo-app"
 }
+variable "argocd_chart_version" {
+  description = "argo/argo-cd Helm chart version for the bootstrap install. Only used on the first apply -- afterwards Argo CD manages itself, so bump targetRevision in argocd/apps/argocd.yaml instead (and this, to keep a rebuild identical)."
+  type        = string
+  default     = "10.20.12"
+}
+variable "karpenter_version" {
+  type    = string
+  default = "1.14.1"
+}

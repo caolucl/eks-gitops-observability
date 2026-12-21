@@ -37,3 +37,13 @@ output "karpenter_node_role_name" {
 output "alb_controller_role_arn" {
   value = module.alb_controller.controller_role_arn
 }
+# Stage 9
+output "argocd_admin_password_command" {
+  description = "Prints the initial Argo CD admin password"
+  value       = "kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d; echo"
+}
+
+output "argocd_url_command" {
+  description = "Prints the Argo CD ALB hostname once the AWS Load Balancer Controller has provisioned it"
+  value       = "kubectl -n argocd get ingress argocd-server -o jsonpath='{.status.loadBalancer.ingress[0].hostname}'; echo"
+}
