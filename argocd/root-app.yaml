@@ -18,7 +18,7 @@ spec:
   project: default
   source:
     repoURL: https://github.com/caolucl/eks-gitops-observability.git
-    targetRevision: main
+    targetRevision: stage-09
     path: argocd/apps
     directory:
       # Only *.yaml/*.json are parsed; README.md is ignored.
