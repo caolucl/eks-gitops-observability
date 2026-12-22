@@ -13,7 +13,7 @@ terraform {
     }
     # No kubectl/kubernetes provider on purpose: both need the cluster address
     # at plan time, which doesn't exist yet on a fresh build. In-cluster objects
-    # go through helm_release + terraform/charts/raw instead (see argocd.tf).
+    # go through helm_release + terraform/charts/raw instead (see providers.tf).
   }  
 
   # No remote backend configured yet — state is local. Fine for a single-

@@ -7,7 +7,7 @@
 # YAML -- and `terraform destroy` can drain Karpenter's nodes before it removes
 # the controller (see helm_release.karpenter_nodes).
 #
-# The helm provider and local.raw_chart are defined in argocd.tf.
+# The helm provider and local.raw_chart are defined in providers.tf.
 
 # CRDs as their own release: the main chart only installs CRDs on first
 # install and never upgrades them. The separate karpenter-crd chart does, so
