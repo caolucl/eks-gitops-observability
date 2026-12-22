@@ -15,8 +15,9 @@ spec:
           value: "006321332454.dkr.ecr.us-east-1.amazonaws.com/eks-gitops-observability/demo-app"
         - name: image.tag
           value: "latest"
-        - name: database.url
-          value: "postgresql://demo:password@postgres-postgresql:5432/demo"
+        # DATABASE_URL comes from the SealedSecret in secrets/default/demo-app-db.yaml
+        - name: database.existingSecret
+          value: "demo-app-db"
         - name: serviceMonitor.enabled
           value: "true"
         - name: autoscaling.enabled

@@ -11,10 +11,15 @@ service:
   port: 80
   targetPort: 8000
 
-# DATABASE_URL for the app. In this project it's a plain Secret value passed
-# via --set or a values override -- a documented simplification. Production
-# would use Sealed Secrets, External Secrets, or SOPS instead.
+# DATABASE_URL for the app. Two ways to provide it:
+#   existingSecret -- name of a Secret (in the release namespace) with a
+#                     DATABASE_URL key. Used by the Argo CD deployment, where
+#                     the Secret comes from a SealedSecret in secrets/default/.
+#   url            -- plain value; the chart renders its own Secret. Fine for
+#                     a quick local `helm install`, never commit a real one.
+# existingSecret wins if both are set.
 database:
+  existingSecret: ""
   url: ""
 
 probes:

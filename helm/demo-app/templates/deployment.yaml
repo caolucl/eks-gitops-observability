@@ -28,7 +28,7 @@ spec:
               containerPort: 8000
           envFrom:
             - secretRef:
-                name: {{ include "demo-app.fullname" . }}-db
+                name: {{ .Values.database.existingSecret | default (printf "%s-db" (include "demo-app.fullname" .)) }}
           livenessProbe:
             httpGet:
               path: {{ .Values.probes.path }}

@@ -19,7 +19,10 @@ spec:
         auth:
           username: demo
           database: demo
-          password: password
+          # Passwords come from the SealedSecret in secrets/default/postgres-auth.yaml
+          # (keys: password, postgres-password) -- the same password that's in
+          # demo-app-db's DATABASE_URL.
+          existingSecret: postgres-auth
         primary:
           persistence:
             enabled: true
