@@ -1,7 +1,7 @@
 # Argo CD managing itself. Terraform installed it once (terraform/envs/dev/argocd.tf);
 # from then on, upgrades and config changes are Git commits:
 #   - chart version  -> targetRevision below
-#   - configuration  -> argocd/install/argocd-values.yaml
+#   - configuration  -> terraform/envs/dev/argocd-values.yaml
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -28,7 +28,7 @@ spec:
         # adopts the bootstrap install instead of creating a second copy.
         releaseName: argocd
         valueFiles:
-          - $values/argocd/install/argocd-values.yaml
+          - $values/terraform/envs/dev/argocd-values.yaml
     - repoURL: https://github.com/caolucl/eks-gitops-observability.git
       targetRevision: main
       ref: values

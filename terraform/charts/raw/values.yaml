@@ -1,0 +1,2 @@
+# A list of complete Kubernetes manifests (objects, not YAML strings).
+manifests: []

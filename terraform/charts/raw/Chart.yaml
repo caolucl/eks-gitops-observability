@@ -1,0 +1,9 @@
+apiVersion: v2
+name: raw
+description: >-
+  Applies the Kubernetes manifests passed in .Values.manifests, unchanged.
+  Lets Terraform create in-cluster objects (root Application, Karpenter
+  NodePool/EC2NodeClass, StorageClasses) through the helm provider, which --
+  unlike alekc/kubectl -- works when the cluster doesn't exist yet at plan time.
+type: application
+version: 0.1.0

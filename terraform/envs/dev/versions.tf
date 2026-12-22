@@ -11,10 +11,9 @@ terraform {
       source  = "hashicorp/helm"
       version = "~> 3.0"
     }
-    kubectl = {
-      source  = "alekc/kubectl"
-      version = "~> 2.1"
-    }
+    # No kubectl/kubernetes provider on purpose: both need the cluster address
+    # at plan time, which doesn't exist yet on a fresh build. In-cluster objects
+    # go through helm_release + terraform/charts/raw instead (see argocd.tf).
   }  
 
   # No remote backend configured yet — state is local. Fine for a single-

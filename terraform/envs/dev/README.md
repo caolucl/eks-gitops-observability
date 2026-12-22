@@ -13,11 +13,16 @@ terraform apply
 `terraform output configure_kubectl` prints the `aws eks update-kubeconfig`
 command to point `kubectl` at the new cluster once it's up.
 
-Once that's run, mark `gp3` as the default StorageClass so
-PersistentVolumeClaims (e.g. Stage 3's Postgres chart) can actually bind —
-the EBS CSI driver addon is provisioned by this module, but EKS doesn't
-create or default a StorageClass for you:
+EKS doesn't create or default a StorageClass, so Terraform does:
+`storage.tf` applies `gp3` (the default, from `storageclass.yaml`), so
+PersistentVolumeClaims such as Postgres's can bind.
 
-```
-kubectl apply -f storageclass.yaml
-```
+A single `terraform apply` builds everything, cluster included: every
+in-cluster object (Argo CD, its root app, Karpenter and its NodePool, the
+StorageClasses) goes through the helm provider, which doesn't need the
+cluster to exist at plan time.
+
+`terraform destroy` cleans up first what Argo CD's apps created in AWS (ALBs
+from Ingresses, LoadBalancer Services) and waits for Karpenter's nodes to
+terminate, so nothing is left blocking the VPC. It needs bash, kubectl and
+the AWS CLI on the machine that runs it.
