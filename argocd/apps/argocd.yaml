@@ -30,7 +30,7 @@ spec:
         valueFiles:
           - $values/terraform/envs/dev/argocd-values.yaml
     - repoURL: https://github.com/caolucl/eks-gitops-observability.git
-      targetRevision: main
+      targetRevision: stage-09
       ref: values
   destination:
     server: https://kubernetes.default.svc

@@ -7,7 +7,7 @@ spec:
   project: default
   source:
     repoURL: https://github.com/caolucl/eks-gitops-observability.git
-    targetRevision: main
+    targetRevision: stage-09
     path: helm/demo-app
     helm:
       parameters:
