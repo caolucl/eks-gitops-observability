@@ -27,9 +27,14 @@ provider "helm" {
   }
 }
 
+# When the cluster doesn't exist (e.g. a half-finished destroy), the endpoint
+# is empty and alekc/kubectl refuses to configure at all -- which blocks even a
+# destroy that has no Kubernetes resources left to touch. A placeholder host
+# lets it configure; nothing connects to it unless a kubectl_manifest is still
+# in state.
 provider "kubectl" {
-  host                   = module.eks.cluster_endpoint
-  cluster_ca_certificate = base64decode(module.eks.cluster_certificate_authority_data)
+  host                   = coalesce(module.eks.cluster_endpoint, "https://cluster-not-created.invalid")
+  cluster_ca_certificate = try(base64decode(module.eks.cluster_certificate_authority_data), "")
   load_config_file       = false
 
   exec {
