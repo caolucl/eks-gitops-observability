@@ -23,6 +23,19 @@ spec:
           # production would source this from a real secret store.
           adminPassword: prom-operator
           defaultDashboardsEnabled: true
+          ingress:
+            enabled: true
+            ingressClassName: alb
+            path: /
+            pathType: Prefix
+            hosts: []
+            annotations:
+              alb.ingress.kubernetes.io/scheme: internet-facing
+              alb.ingress.kubernetes.io/target-type: ip
+              alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}]'
+              alb.ingress.kubernetes.io/healthcheck-path: /api/health
+              alb.ingress.kubernetes.io/success-codes: "200"
+              #alb.ingress.kubernetes.io/inbound-cidrs: 203.0.113.4/32  
           persistence:
             enabled: false
           resources:
