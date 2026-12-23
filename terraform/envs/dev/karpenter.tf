@@ -19,7 +19,12 @@ resource "helm_release" "karpenter_crd" {
   version    = var.karpenter_version
   namespace  = "kube-system"
 
-  depends_on = [module.eks]
+  # module.vpc too: on destroy, this must be removed before the NAT gateway
+  # and routes. Without them the controllers (Karpenter, the AWS Load Balancer
+  # Controller) can't reach AWS, so their finalizers never finish and destroy
+  # hangs. module.eks alone doesn't give that order: the cluster only needs
+  # the subnets, not the NAT gateway.
+  depends_on = [module.eks, module.vpc]
 }
 
 resource "helm_release" "karpenter" {

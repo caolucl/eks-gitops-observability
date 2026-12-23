@@ -27,5 +27,10 @@ their apps created in AWS (ALBs from Ingresses, LoadBalancer Services, and the
 controller's target groups and security groups), then waits for Karpenter's
 nodes to terminate and removes anything Karpenter left behind (instances, its
 instance profile), so nothing blocks the VPC or the node IAM role. See
-destroy-cleanup.tf. It needs bash, kubectl and
-the AWS CLI on the machine that runs it.
+destroy-cleanup.tf. It needs bash, kubectl and the AWS CLI on the machine that
+runs it.
+
+The in-cluster releases depend on `module.vpc` as well as `module.eks`, so the
+NAT gateway and routes are removed only after everything in the cluster is
+gone. Otherwise Karpenter and the AWS Load Balancer Controller lose access to
+AWS mid-destroy, their finalizers never finish, and the Helm uninstalls hang.
