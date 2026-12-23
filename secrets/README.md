@@ -11,11 +11,14 @@ each one into an ordinary Secret with the same name and namespace.
 | `default/postgres-auth.yaml` | `postgres-auth` (`password`, `postgres-password`) | Postgres chart, `auth.existingSecret` |
 | `default/demo-app-db.yaml` | `demo-app-db` (`DATABASE_URL`) | demo-app chart, `database.existingSecret` |
 | `monitoring/grafana-admin.yaml` | `grafana-admin` (`admin-user`, `admin-password`) | Grafana, `admin.existingSecret` |
+| `demo-app-02/postgres-auth.yaml` | `postgres-auth` (`password`, `postgres-password`) | postgres-02 chart, `auth.existingSecret` |
+| `demo-app-02/demo-app-db.yaml` | `demo-app-db` (`DATABASE_URL`, pointing at `postgres-02-postgresql`) | demo-app-02, `database.existingSecret` |
 
 ## Creating or changing them
 
 ```bash
-scripts/seal-secrets.sh          # generates new passwords and re-seals all three
+scripts/seal-secrets.sh demo-app-02   # only that group: default, monitoring or demo-app-02
+scripts/seal-secrets.sh               # every group (new passwords for all of them)
 git add secrets && git commit -m "Rotate secrets" && git push
 ```
 
