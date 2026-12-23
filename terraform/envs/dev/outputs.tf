@@ -62,9 +62,9 @@ output "external_dns_role_arn" {
 output "service_urls" {
   description = "Where each service answers once external-dns has created the records"
   value = {
-    demo     = "https://demo.${var.domain_name}"
-    demo2    = "https://demo2.${var.domain_name}"
-    argocd   = "https://argocd.${var.domain_name}"
-    grafana  = "https://grafana.${var.domain_name}"
+    demo_app    = "https://demo-app.${var.domain_name}"
+    demo_app_02 = "https://demo-app-02.${var.domain_name}"
+    argocd      = "https://argocd.${var.domain_name}"
+    grafana     = "https://grafana.${var.domain_name}"
   }
 }

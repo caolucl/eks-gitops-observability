@@ -1,7 +1,7 @@
 global:
   # Argo CD's address. The chart writes it into the Ingress host rule and
   # Argo CD's own URL setting (links, SSO redirects).
-  domain: argocd.luccao.online
+  domain: argocd.demo.luccao.online
 
 configs:
   params:

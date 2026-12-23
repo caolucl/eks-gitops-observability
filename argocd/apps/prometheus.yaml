@@ -40,9 +40,9 @@ spec:
           # Grafana's own address, for the links and redirects it generates.
           grafana.ini:
             server:
-              domain: grafana.luccao.online
-              root_url: https://grafana.luccao.online
-          # Shared ALB (terraform/envs/dev/dns.tf): grafana.luccao.online over
+              domain: grafana.demo.luccao.online
+              root_url: https://grafana.demo.luccao.online
+          # Shared ALB (terraform/envs/dev/dns.tf): grafana.demo.luccao.online over
           # HTTPS, same group as the other services. The certificate is found
           # by hostname; external-dns creates the DNS record.
           ingress:
@@ -51,7 +51,7 @@ spec:
             path: /
             pathType: Prefix
             hosts:
-              - grafana.luccao.online
+              - grafana.demo.luccao.online
             annotations:
               alb.ingress.kubernetes.io/group.name: eks-gitops
               alb.ingress.kubernetes.io/scheme: internet-facing

@@ -25,12 +25,12 @@ spec:
           value: "true"
         - name: ingress.enabled
           value: "true"
-      # Shared ALB (see terraform/envs/dev/dns.tf): demo2.luccao.online over
+      # Shared ALB (see terraform/envs/dev/dns.tf): demo-app-02.demo.luccao.online over
       # HTTPS. The certificate is found by hostname; external-dns creates the
       # DNS record.
       values: |
         ingress:
-          host: demo2.luccao.online
+          host: demo-app-02.demo.luccao.online
           listenPorts: '[{"HTTP": 80}, {"HTTPS": 443}]'
           annotations:
             # One ALB for every service: same group, HTTPS with an HTTP->HTTPS

@@ -4,7 +4,7 @@ output "zone_id" {
 }
 
 output "name_servers" {
-  description = "Enter these 4 at GoDaddy: My Products -> domain -> DNS -> Nameservers -> Change -> I'll use my own nameservers"
+  description = "Add one NS record per server at GoDaddy (DNS Records for luccao.online): type NS, name demo, value <server>"
   value       = aws_route53_zone.this.name_servers
 }
 

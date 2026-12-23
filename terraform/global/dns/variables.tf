@@ -5,7 +5,7 @@ variable "aws_region" {
 }
 
 variable "domain_name" {
-  description = "Domain registered at GoDaddy, delegated to this zone. Must match domain_name in terraform/envs/dev."
+  description = "Subdomain this zone serves, delegated from luccao.online with NS records at GoDaddy. Must match domain_name in terraform/envs/dev."
   type        = string
-  default     = "luccao.online"
+  default     = "demo.luccao.online"
 }
