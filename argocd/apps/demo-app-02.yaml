@@ -16,7 +16,7 @@ spec:
         - name: image.tag
           value: "latest"
         - name: database.url
-          value: "postgresql://demo:password@postgres-postgresql:5432/demo"
+          value: "postgresql://demo:password@postgres-02-postgresql:5432/demo"
         - name: serviceMonitor.enabled
           value: "true"
         - name: autoscaling.enabled
