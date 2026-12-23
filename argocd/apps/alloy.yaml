@@ -6,7 +6,8 @@
 # That uses one pod slot instead of one per node -- this cluster's t3.small
 # nodes allow only 11 pods each -- and needs no hostPath mounts. Fine at dev
 # scale; for large clusters switch to a DaemonSet with loki.source.file.
-# It also ships Kubernetes events (job="integrations/kubernetes/eventhandler").
+# It also ships Kubernetes events, labelled job="loki.source.kubernetes_events"
+# (Alloy's default) with namespace, as logfmt lines: kind, name, reason, type, msg.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:

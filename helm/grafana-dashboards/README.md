@@ -20,6 +20,13 @@ Deployed by `argocd/apps/grafana.yaml`.
   and pod CPU / memory / restarts. All panels query metrics the app
   actually exposes (`http_requests_total`, `http_request_duration_seconds`)
   plus cAdvisor / kube-state-metrics for the pod-level panels.
+- `loki-logs-overview.json` — logs from Loki (shipped by Alloy): log lines,
+  error lines and error share, log volume and errors by app, demo-app
+  requests by status code and top paths parsed from uvicorn access logs
+  (probes and `/metrics` scrapes excluded), noisiest pods, Kubernetes
+  Warning events, and searchable log views. Filters: namespace, app, pod and
+  a regex search box. Uses the Loki data source added in
+  `argocd/apps/prometheus.yaml`.
 
 ## Editing a dashboard
 
