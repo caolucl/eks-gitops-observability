@@ -35,3 +35,7 @@ venv/
 .env
 *.pem
 *cmd.md
+
+# Patches and backups passed around while working, not part of the repo
+*.patch
+*_bak
