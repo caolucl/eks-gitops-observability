@@ -38,22 +38,24 @@ README) — not just drift detection.
 
 ## Shared ALB
 
-Every Ingress (demo-app, demo-app-02, Argo CD, Grafana) carries
-`alb.ingress.kubernetes.io/group.name: eks-gitops`, so the AWS Load Balancer
-Controller builds **one** ALB for all of them, with HTTPS on 443 and a
-redirect from 80. Each service has its own hostname under `demo.luccao.online`:
+Two ALBs serve everything, each over HTTPS with a redirect from port 80. The
+AWS Load Balancer Controller builds one ALB per `alb.ingress.kubernetes.io/group.name`:
 
-| Host | Service | Access |
-|---|---|---|
-| `demo-app.demo.luccao.online` | demo-app | public |
-| `demo-app-02.demo.luccao.online` | demo-app-02 | public |
-| `argocd.demo.luccao.online` | Argo CD | public (add a `source-ip` condition to restrict) |
-| `grafana.demo.luccao.online` | Grafana | `1.2.3.4/32` only (`conditions.prometheus-grafana`) |
+| Host | Service | ALB group | Access |
+|---|---|---|---|
+| `demo-app.demo.luccao.online` | demo-app | `eks-gitops` | public |
+| `demo-app-02.demo.luccao.online` | demo-app-02 | `eks-gitops` | public |
+| `argocd.demo.luccao.online` | Argo CD | `eks-gitops` | public (a `source-ip` condition can restrict it) |
+| `grafana.demo.luccao.online` | Grafana | `eks-gitops-monitoring` | `1.2.3.4/32` only (`inbound-cidrs`) |
+
+Grafana has its own ALB so its ports aren't shared with anything public:
+`inbound-cidrs` then restricts the whole ALB at its security group, and other
+IPs can't connect at all. On the shared `eks-gitops` ALB the same annotation
+would apply to every service on that port.
 
 `demo.luccao.online` is its own Route 53 zone (`terraform/global/dns`),
 delegated from GoDaddy with NS records. The wildcard certificate
 (`*.demo.luccao.online`) and external-dns's IAM role come from Terraform
-(`terraform/envs/dev/dns.tf`). The controller finds the certificate by
-hostname, and external-dns creates the records. `scheme` and `ssl-redirect`
-must be identical on every Ingress in the group, or the controller stops
-updating the whole group.
+(`terraform/envs/dev/dns.tf`); both ALBs find the certificate by hostname, and
+external-dns creates the records. Within a group, `scheme` and `ssl-redirect`
+must be identical on every Ingress, or the controller stops updating that group.

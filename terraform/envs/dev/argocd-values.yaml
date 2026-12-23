@@ -27,6 +27,8 @@ server:
       alb.ingress.kubernetes.io/backend-protocol: HTTP
       alb.ingress.kubernetes.io/healthcheck-path: /healthz
       alb.ingress.kubernetes.io/success-codes: "200"
-      # Argo CD is reachable from anywhere (HTTPS). To limit it to some IPs,
-      # add a source-ip condition like Grafana's in argocd/apps/prometheus.yaml,
-      # keyed by this Ingress's backend service (argocd-server).
+      # Argo CD is reachable from anywhere (HTTPS). It shares the eks-gitops
+      # ALB with the public apps, so inbound-cidrs (which applies per port)
+      # would lock them out too. To limit Argo CD alone, use a listener-rule
+      # condition keyed by its backend service, e.g.:
+      # alb.ingress.kubernetes.io/conditions.argocd-server: '[{"field":"source-ip","sourceIpConfig":{"values":["203.0.113.4/32"]}}]'

@@ -42,9 +42,9 @@ spec:
             server:
               domain: grafana.demo.luccao.online
               root_url: https://grafana.demo.luccao.online
-          # Shared ALB (terraform/envs/dev/dns.tf): grafana.demo.luccao.online over
-          # HTTPS, same group as the other services. The certificate is found
-          # by hostname; external-dns creates the DNS record.
+          # Own ALB (group eks-gitops-monitoring): grafana.demo.luccao.online
+          # over HTTPS. The certificate is found by hostname; external-dns
+          # creates the DNS record.
           ingress:
             enabled: true
             ingressClassName: alb
@@ -53,18 +53,18 @@ spec:
             hosts:
               - grafana.demo.luccao.online
             annotations:
-              alb.ingress.kubernetes.io/group.name: eks-gitops
+              # Grafana has its own ALB (group eks-gitops-monitoring), separate
+              # from the apps' eks-gitops group, so its ports aren't shared with
+              # anything public. That lets inbound-cidrs restrict the whole ALB
+              # at its security group: other IPs can't connect at all.
+              alb.ingress.kubernetes.io/group.name: eks-gitops-monitoring
               alb.ingress.kubernetes.io/scheme: internet-facing
               alb.ingress.kubernetes.io/target-type: ip
               alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'
               alb.ingress.kubernetes.io/ssl-redirect: "443"
               alb.ingress.kubernetes.io/healthcheck-path: /api/health
               alb.ingress.kubernetes.io/success-codes: "200"
-              # Only these source IPs reach Grafana; everyone else gets the
-              # ALB's default 404. A listener-rule condition rather than
-              # inbound-cidrs, because the ALB's ports are shared with the
-              # public demo apps. Keyed by the backend service name.
-              alb.ingress.kubernetes.io/conditions.prometheus-grafana: '[{"field":"source-ip","sourceIpConfig":{"values":["1.2.3.4/32"]}}]'
+              alb.ingress.kubernetes.io/inbound-cidrs: 1.2.3.4/32
           persistence:
             enabled: false
           resources:
