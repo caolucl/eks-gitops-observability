@@ -7,8 +7,11 @@
 #   - the IAM role external-dns uses to create the records
 #     (argocd/apps/external-dns.yaml).
 #
-# The domain is registered elsewhere (GoDaddy) with its nameservers pointing
-# at a public Route 53 hosted zone in this account.
+# The domain is registered at GoDaddy, with its nameservers pointing at a
+# public Route 53 hosted zone in this account. That zone is created once by
+# terraform/global/dns (separate state, so destroying the cluster never
+# deletes it); here it's only looked up. Apply terraform/global/dns and set
+# GoDaddy's nameservers first -- see its README.
 
 data "aws_route53_zone" "this" {
   name         = var.domain_name
