@@ -34,3 +34,24 @@ its first sync can beat the controller's admission webhook coming up.
 
 Should also cover the rollback story (see "Open / deferred" in the top-level
 README) — not just drift detection.
+| `external-dns.yaml`       | upstream `external-dns` chart (Route 53 records for Ingress hosts) | `external-dns` | shared ALB |
+
+## Shared ALB
+
+Every Ingress (demo-app, demo-app-02, Argo CD, Grafana) carries
+`alb.ingress.kubernetes.io/group.name: eks-gitops`, so the AWS Load Balancer
+Controller builds **one** ALB for all of them, with HTTPS on 443 and a
+redirect from 80. Each service has its own hostname under `luccao.online`:
+
+| Host | Service | Access |
+|---|---|---|
+| `demo.luccao.online` | demo-app | public |
+| `demo2.luccao.online` | demo-app-02 | public |
+| `argocd.luccao.online` | Argo CD | public (add a `source-ip` condition to restrict) |
+| `grafana.luccao.online` | Grafana | `1.2.3.4/32` only (`conditions.prometheus-grafana`) |
+
+The wildcard certificate and external-dns's IAM role come from Terraform
+(`terraform/envs/dev/dns.tf`). The controller finds the certificate by
+hostname, and external-dns creates the records. `scheme` and `ssl-redirect`
+must be identical on every Ingress in the group, or the controller stops
+updating the whole group.

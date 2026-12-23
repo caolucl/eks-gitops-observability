@@ -47,3 +47,24 @@ output "argocd_url_command" {
   description = "Prints the Argo CD ALB hostname once the AWS Load Balancer Controller has provisioned it"
   value       = "kubectl -n argocd get ingress argocd-server -o jsonpath='{.status.loadBalancer.ingress[0].hostname}'; echo"
 }
+
+# Shared ALB / DNS
+output "wildcard_certificate_arn" {
+  description = "ACM certificate for *.<domain_name>; the ALB controller discovers it by hostname"
+  value       = aws_acm_certificate_validation.wildcard.certificate_arn
+}
+
+output "external_dns_role_arn" {
+  description = "Goes into argocd/apps/external-dns.yaml (ServiceAccount annotation)"
+  value       = module.external_dns.role_arn
+}
+
+output "service_urls" {
+  description = "Where each service answers once external-dns has created the records"
+  value = {
+    demo     = "https://demo.${var.domain_name}"
+    demo2    = "https://demo2.${var.domain_name}"
+    argocd   = "https://argocd.${var.domain_name}"
+    grafana  = "https://grafana.${var.domain_name}"
+  }
+}

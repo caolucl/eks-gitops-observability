@@ -1,26 +1,32 @@
 global:
-  # Chart default is "argocd.example.com", which the template writes into
-  # the Ingress host rule. The ALB would then return 404 for its own DNS name.
-  # Empty = no host rule = matches any hostname.
-  domain: ""
+  # Argo CD's address. The chart writes it into the Ingress host rule and
+  # Argo CD's own URL setting (links, SSO redirects).
+  domain: argocd.luccao.online
 
 configs:
   params:
-    server.insecure: true        # keep what you installed with (serves plain HTTP on port 80)
+    # argocd-server serves plain HTTP; TLS terminates at the ALB.
+    server.insecure: true
 
 server:
   ingress:
     enabled: true
-    controller: generic          # plain Ingress. "aws" mode adds a gRPC route that needs an HTTPS listener
+    controller: generic          # plain Ingress; the CLI uses --grpc-web
     ingressClassName: alb
     path: /
     pathType: Prefix
     annotations:
+      # Shared ALB (terraform/envs/dev/dns.tf): same group as the other
+      # services, HTTPS with an HTTP->HTTPS redirect. The certificate is
+      # found by hostname; external-dns creates the DNS record.
+      alb.ingress.kubernetes.io/group.name: eks-gitops
       alb.ingress.kubernetes.io/scheme: internet-facing
       alb.ingress.kubernetes.io/target-type: ip
-      alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}]'
+      alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'
+      alb.ingress.kubernetes.io/ssl-redirect: "443"
       alb.ingress.kubernetes.io/backend-protocol: HTTP
       alb.ingress.kubernetes.io/healthcheck-path: /healthz
       alb.ingress.kubernetes.io/success-codes: "200"
-      # Only your IP can reach it. Find yours with: curl ifconfig.me
-      #alb.ingress.kubernetes.io/inbound-cidrs: 203.0.113.4/32
+      # Argo CD is reachable from anywhere (HTTPS). To limit it to some IPs,
+      # add a source-ip condition like Grafana's in argocd/apps/prometheus.yaml,
+      # keyed by this Ingress's backend service (argocd-server).

@@ -55,6 +55,9 @@ ingress:
   # Host rule is optional. Left empty, the ALB answers on its own DNS name
   # for any host -- which is all this demo needs (no domain, no ACM cert).
   host: ""
+  # ALB listeners, as the controller's JSON list. Add {"HTTPS": 443} when an
+  # ACM certificate covers the host (it is found by hostname).
+  listenPorts: '[{"HTTP": 80}]'
   path: /
   pathType: Prefix
   # Defaults to probes.path (/health) if left empty.

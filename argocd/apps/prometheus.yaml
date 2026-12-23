@@ -37,19 +37,34 @@ spec:
               url: http://loki.monitoring.svc.cluster.local:3100
               jsonData:
                 maxLines: 1000
+          # Grafana's own address, for the links and redirects it generates.
+          grafana.ini:
+            server:
+              domain: grafana.luccao.online
+              root_url: https://grafana.luccao.online
+          # Shared ALB (terraform/envs/dev/dns.tf): grafana.luccao.online over
+          # HTTPS, same group as the other services. The certificate is found
+          # by hostname; external-dns creates the DNS record.
           ingress:
             enabled: true
             ingressClassName: alb
             path: /
             pathType: Prefix
-            hosts: []
+            hosts:
+              - grafana.luccao.online
             annotations:
+              alb.ingress.kubernetes.io/group.name: eks-gitops
               alb.ingress.kubernetes.io/scheme: internet-facing
               alb.ingress.kubernetes.io/target-type: ip
-              alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}]'
+              alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'
+              alb.ingress.kubernetes.io/ssl-redirect: "443"
               alb.ingress.kubernetes.io/healthcheck-path: /api/health
               alb.ingress.kubernetes.io/success-codes: "200"
-              #alb.ingress.kubernetes.io/inbound-cidrs: 203.0.113.4/32  
+              # Only these source IPs reach Grafana; everyone else gets the
+              # ALB's default 404. A listener-rule condition rather than
+              # inbound-cidrs, because the ALB's ports are shared with the
+              # public demo apps. Keyed by the backend service name.
+              alb.ingress.kubernetes.io/conditions.prometheus-grafana: '[{"field":"source-ip","sourceIpConfig":{"values":["1.2.3.4/32"]}}]'
           persistence:
             enabled: false
           resources:

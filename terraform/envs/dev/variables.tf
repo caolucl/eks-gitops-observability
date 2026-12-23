@@ -82,3 +82,9 @@ variable "karpenter_version" {
   type    = string
   default = "1.14.1"
 }
+
+variable "domain_name" {
+  description = "Domain the services live under (demo., demo2., argocd., grafana.). Needs a public Route 53 hosted zone in this account."
+  type        = string
+  default     = "luccao.online"
+}
