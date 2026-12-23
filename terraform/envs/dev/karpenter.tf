@@ -101,5 +101,7 @@ resource "helm_release" "karpenter_nodes" {
   wait    = true
   timeout = 900
 
-  depends_on = [helm_release.karpenter]
+  # karpenter_leftovers_cleanup (destroy-cleanup.tf) must run after this is
+  # removed, so this depends on it.
+  depends_on = [helm_release.karpenter, terraform_data.karpenter_leftovers_cleanup]
 }

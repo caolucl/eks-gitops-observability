@@ -22,7 +22,10 @@ in-cluster object (Argo CD, its root app, Karpenter and its NodePool, the
 StorageClasses) goes through the helm provider, which doesn't need the
 cluster to exist at plan time.
 
-`terraform destroy` cleans up first what Argo CD's apps created in AWS (ALBs
-from Ingresses, LoadBalancer Services) and waits for Karpenter's nodes to
-terminate, so nothing is left blocking the VPC. It needs bash, kubectl and
+`terraform destroy` first deletes all Argo CD Applications and cleans up what
+their apps created in AWS (ALBs from Ingresses, LoadBalancer Services, and the
+controller's target groups and security groups), then waits for Karpenter's
+nodes to terminate and removes anything Karpenter left behind (instances, its
+instance profile), so nothing blocks the VPC or the node IAM role. See
+destroy-cleanup.tf. It needs bash, kubectl and
 the AWS CLI on the machine that runs it.

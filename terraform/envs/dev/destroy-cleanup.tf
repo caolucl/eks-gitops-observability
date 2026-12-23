@@ -2,9 +2,10 @@
 # track -- above all ALBs, from Ingresses -- and those block detaching the
 # internet gateway and deleting the VPC. This runs first on `terraform destroy`:
 #
-#   1. In the cluster (if it still exists): delete the root Application, so
-#      Argo CD stops re-creating things, then every Ingress and LoadBalancer
-#      Service. The AWS Load Balancer Controller deletes their load balancers.
+#   1. In the cluster (if it still exists): delete every Argo CD Application
+#      (finalizers removed, workloads kept), so Argo CD stops re-creating
+#      things, then every Ingress and LoadBalancer Service. The AWS Load
+#      Balancer Controller deletes their load balancers.
 #   2. In AWS (always): delete any load balancer, target group and security
 #      group the controller tagged with this cluster's name, first removing
 #      rules in other groups that point at those security groups. That covers
@@ -47,8 +48,19 @@ resource "terraform_data" "pre_destroy_cleanup" {
         trap 'rm -f "$KUBECONFIG"' EXIT
         aws eks update-kubeconfig --name "$CLUSTER" --region "$REGION" --kubeconfig "$KUBECONFIG" >/dev/null
 
-        echo "pre-destroy: deleting the root Application (stops GitOps)"
-        kubectl -n argocd delete application root --ignore-not-found --timeout=5m || true
+        # Delete every Argo CD Application, without deleting what they
+        # deployed. Finalizers are removed first, so this doesn't depend on
+        # the Argo CD controller still running -- otherwise the root app can
+        # hang, and children left behind keep re-creating Ingresses (selfHeal).
+        echo "pre-destroy: deleting all Argo CD Applications (stops GitOps)"
+        for app in $(kubectl get applications -n argocd -o name 2>/dev/null); do
+          kubectl patch "$app" -n argocd --type merge -p '{"metadata":{"finalizers":null}}' >/dev/null 2>&1 || true
+        done
+        kubectl delete applications --all -n argocd --wait=false >/dev/null 2>&1 || true
+        for _ in $(seq 12); do
+          [ -z "$(kubectl get applications -n argocd -o name 2>/dev/null)" ] && break
+          sleep 5
+        done
 
         echo "pre-destroy: deleting Ingresses and LoadBalancer Services"
         kubectl delete ingress --all --all-namespaces --wait=false || true
