@@ -22,6 +22,9 @@ spec:
           # simplification, same class as the app's plain-Secret DB URL --
           # production would source this from a real secret store.
           adminPassword: prom-operator
+          existingSecret: grafana-admin
+            userKey: admin-user
+            passwordKey: admin-password
           defaultDashboardsEnabled: true
           ingress:
             enabled: true
