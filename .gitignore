@@ -33,7 +33,6 @@ venv/
 
 # Env / secrets
 .env
-*.pem
 *cmd.md
 
 # Patches and backups passed around while working, not part of the repo
