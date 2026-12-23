@@ -1,0 +1,88 @@
+# Loki: log storage and querying, read from Grafana (data source in
+# prometheus.yaml). Logs are shipped to it by Alloy (argocd/apps/alloy.yaml).
+#
+# Sized for this dev cluster: Monolithic mode (one pod, everything in one
+# binary), logs on a gp3 volume, 7 days' retention, and the chart's memcached
+# caches, gateway and canary turned off -- they'd add several pods and gigabytes
+# of memory this cluster doesn't have. For production, use S3 storage with IRSA
+# and the SimpleScalable or Distributed mode.
+#
+# The Loki chart moved from grafana/helm-charts to grafana-community/helm-charts
+# in March 2026; this uses the community chart.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: loki
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://grafana-community.github.io/helm-charts
+    chart: loki
+    targetRevision: 22.6.0
+    helm:
+      releaseName: loki
+      values: |
+        deploymentMode: Monolithic
+
+        loki:
+          # Single tenant: no X-Scope-OrgID header needed by Grafana or Alloy.
+          auth_enabled: false
+          commonConfig:
+            replication_factor: 1
+          storage:
+            type: filesystem
+          schemaConfig:
+            configs:
+              - from: "2024-04-01"
+                store: tsdb
+                object_store: filesystem
+                schema: v13
+                index:
+                  prefix: loki_index_
+                  period: 24h
+          limits_config:
+            retention_period: 168h   # 7 days
+          compactor:
+            retention_enabled: true
+            delete_request_store: filesystem
+
+        singleBinary:
+          replicas: 1                # the chart's default is 0
+          persistence:
+            enabled: true
+            size: 10Gi
+            storageClass: gp3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+
+        # Not needed for one pod in Monolithic mode
+        read:
+          replicas: 0
+        write:
+          replicas: 0
+        backend:
+          replicas: 0
+        gateway:
+          enabled: false             # Grafana and Alloy talk to loki:3100 directly
+        chunksCache:
+          enabled: false             # memcached; reserves GBs of memory by default
+        resultsCache:
+          enabled: false
+        lokiCanary:
+          enabled: false             # a DaemonSet: one more pod on every node
+        test:
+          enabled: false             # needs the canary
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

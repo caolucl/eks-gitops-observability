@@ -1,0 +1,90 @@
+# Grafana Alloy: collects every pod's logs and sends them to Loki
+# (argocd/apps/loki.yaml). Alloy replaces Promtail, which Grafana deprecated.
+#
+# Runs as ONE Deployment pod that reads logs through the Kubernetes API
+# (loki.source.kubernetes), instead of a DaemonSet reading files on every node.
+# That uses one pod slot instead of one per node -- this cluster's t3.small
+# nodes allow only 11 pods each -- and needs no hostPath mounts. Fine at dev
+# scale; for large clusters switch to a DaemonSet with loki.source.file.
+# It also ships Kubernetes events (job="integrations/kubernetes/eventhandler").
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: alloy
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://grafana.github.io/helm-charts
+    chart: alloy
+    targetRevision: 1.17.0
+    helm:
+      releaseName: alloy
+      values: |
+        controller:
+          type: deployment
+          replicas: 1                # more replicas would ship every log twice
+        alloy:
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+          configMap:
+            content: |
+              // Every pod in the cluster, with readable labels
+              discovery.kubernetes "pods" {
+                role = "pod"
+              }
+
+              discovery.relabel "pods" {
+                targets = discovery.kubernetes.pods.targets
+
+                rule {
+                  source_labels = ["__meta_kubernetes_namespace"]
+                  target_label  = "namespace"
+                }
+                rule {
+                  source_labels = ["__meta_kubernetes_pod_name"]
+                  target_label  = "pod"
+                }
+                rule {
+                  source_labels = ["__meta_kubernetes_pod_container_name"]
+                  target_label  = "container"
+                }
+                rule {
+                  source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_name"]
+                  target_label  = "app"
+                }
+                rule {
+                  source_labels = ["__meta_kubernetes_pod_node_name"]
+                  target_label  = "node"
+                }
+              }
+
+              // Read their logs through the Kubernetes API
+              loki.source.kubernetes "pods" {
+                targets    = discovery.relabel.pods.output
+                forward_to = [loki.write.default.receiver]
+              }
+
+              // Kubernetes events (scheduling, pulls, restarts) as log lines
+              loki.source.kubernetes_events "events" {
+                forward_to = [loki.write.default.receiver]
+              }
+
+              loki.write "default" {
+                endpoint {
+                  url = "http://loki.monitoring.svc.cluster.local:3100/loki/api/v1/push"
+                }
+              }
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
