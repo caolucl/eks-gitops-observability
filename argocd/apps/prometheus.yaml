@@ -18,11 +18,12 @@ spec:
         # which the sidecar below discovers from labelled ConfigMaps.
         grafana:
           enabled: true
-          # kube-prometheus-stack's default admin password. A documented
-          # simplification, same class as the app's plain-Secret DB URL --
-          # production would source this from a real secret store.
-          adminPassword: prom-operator
-          existingSecret: grafana-admin
+          # Admin login comes from the SealedSecret in
+          # secrets/monitoring/grafana-admin.yaml (keys admin-user,
+          # admin-password). Grafana has no persistent storage here, so it
+          # picks the password up fresh every time its pod starts.
+          admin:
+            existingSecret: grafana-admin
             userKey: admin-user
             passwordKey: admin-password
           defaultDashboardsEnabled: true
