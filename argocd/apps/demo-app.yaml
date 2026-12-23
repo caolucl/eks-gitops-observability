@@ -44,6 +44,9 @@ spec:
       selfHeal: true
     syncOptions:
       - CreateNamespace=true
+      # Keep ignoreDifferences in effect during syncs too, so a sync for any
+      # other reason doesn't reset replicas the HPA has set.
+      - RespectIgnoreDifferences=true
     # Stage 8: the Ingress is rejected by the AWS Load Balancer Controller's
     # admission webhook until that controller's pod is up. These are
     # separate Applications with no ordering between them, so on a cold
