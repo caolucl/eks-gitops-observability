@@ -27,6 +27,16 @@ spec:
             userKey: admin-user
             passwordKey: admin-password
           defaultDashboardsEnabled: true
+          # Loki (argocd/apps/loki.yaml) as a second data source, next to
+          # the Prometheus one the stack creates. Explore -> Loki to query logs.
+          additionalDataSources:
+            - name: Loki
+              type: loki
+              uid: loki
+              access: proxy
+              url: http://loki.monitoring.svc.cluster.local:3100
+              jsonData:
+                maxLines: 1000
           ingress:
             enabled: true
             ingressClassName: alb
