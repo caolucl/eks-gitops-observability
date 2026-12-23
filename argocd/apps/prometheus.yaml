@@ -64,7 +64,7 @@ spec:
               alb.ingress.kubernetes.io/ssl-redirect: "443"
               alb.ingress.kubernetes.io/healthcheck-path: /api/health
               alb.ingress.kubernetes.io/success-codes: "200"
-              alb.ingress.kubernetes.io/inbound-cidrs: 1.2.3.4/32
+              alb.ingress.kubernetes.io/inbound-cidrs: 0.0.0.0/0
           persistence:
             enabled: false
           resources:
