@@ -77,3 +77,9 @@ output "loki_bucket_name" {
 output "loki_role_arn" {
   value = module.loki_storage.role_arn
 }
+
+# CloudFront in front of Argo CD (cloudfront.tf)
+output "argocd_cloudfront_domain" {
+  description = "argocd.<domain_name> is an alias to this"
+  value       = aws_cloudfront_distribution.argocd.domain_name
+}

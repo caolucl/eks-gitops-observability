@@ -1,5 +1,5 @@
 # external-dns: creates the Route 53 records for Ingress hostnames, pointing
-# them at the shared ALB (demo-app., demo-app-02., argocd., grafana.demo.luccao.online), and
+# them at the shared ALB (demo-app., demo-app-02., argocd-origin., grafana.demo.luccao.online), and
 # removes them when an Ingress goes away. Its IAM role comes from Terraform
 # (terraform/modules/external-dns), limited to the demo.luccao.online zone.
 apiVersion: argoproj.io/v1alpha1

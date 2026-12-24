@@ -1,6 +1,6 @@
 global:
-  # Argo CD's address. The chart writes it into the Ingress host rule and
-  # Argo CD's own URL setting (links, SSO redirects).
+  # Argo CD's public address, served by CloudFront (terraform/envs/dev/cloudfront.tf).
+  # Argo CD uses it for its own URL setting (links, SSO redirects).
   domain: argocd.demo.luccao.online
 
 configs:
@@ -13,6 +13,9 @@ server:
     enabled: true
     controller: generic          # plain Ingress; the CLI uses --grpc-web
     ingressClassName: alb
+    # The ALB is CloudFront's origin, on its own hostname: argocd. points at
+    # CloudFront, argocd-origin. at the ALB (external-dns creates it).
+    hostname: argocd-origin.demo.luccao.online
     path: /
     pathType: Prefix
     annotations:
@@ -27,8 +30,12 @@ server:
       alb.ingress.kubernetes.io/backend-protocol: HTTP
       alb.ingress.kubernetes.io/healthcheck-path: /healthz
       alb.ingress.kubernetes.io/success-codes: "200"
-      # Argo CD is reachable from anywhere (HTTPS). It shares the eks-gitops
-      # ALB with the public apps, so inbound-cidrs (which applies per port)
-      # would lock them out too. To limit Argo CD alone, use a listener-rule
-      # condition keyed by its backend service, e.g.:
-      # alb.ingress.kubernetes.io/conditions.argocd-server: '[{"field":"source-ip","sourceIpConfig":{"values":["203.0.113.4/32"]}}]'
+      # Only CloudFront gets through: it adds this header to every request,
+      # and the ALB rule requires it. Anything else (going straight to
+      # argocd-origin.) gets the ALB's default 404.
+      #
+      # terraform/envs/dev/cloudfront.tf reads the header name and value from
+      # this line, so change them only here; then `terraform apply` updates
+      # CloudFront. The value is in Git, so anyone who can read the repo can
+      # bypass CloudFront: it keeps out scanners, not a determined visitor.
+      alb.ingress.kubernetes.io/conditions.argocd-server: '[{"field":"http-header","httpHeaderConfig":{"httpHeaderName":"X-Origin-Verify","values":["f5ea53fdb84c82e00d31895ea40c2743337eac0aaa42c483"]}}]'

@@ -45,7 +45,7 @@ AWS Load Balancer Controller builds one ALB per `alb.ingress.kubernetes.io/group
 |---|---|---|---|
 | `demo-app.demo.luccao.online` | demo-app | `eks-gitops` | public |
 | `demo-app-02.demo.luccao.online` | demo-app-02 | `eks-gitops` | public |
-| `argocd.demo.luccao.online` | Argo CD | `eks-gitops` | public (a `source-ip` condition can restrict it) |
+| `argocd.demo.luccao.online` | Argo CD | `eks-gitops`, behind CloudFront | public through CloudFront; the ALB host `argocd-origin.` requires CloudFront's header |
 | `grafana.demo.luccao.online` | Grafana | `eks-gitops-monitoring` | `1.2.3.4/32` only (`inbound-cidrs`) |
 
 Grafana has its own ALB so its ports aren't shared with anything public:
@@ -59,3 +59,31 @@ delegated from GoDaddy with NS records. The wildcard certificate
 (`terraform/envs/dev/dns.tf`); both ALBs find the certificate by hostname, and
 external-dns creates the records. Within a group, `scheme` and `ssl-redirect`
 must be identical on every Ingress, or the controller stops updating that group.
+
+## CloudFront in front of Argo CD
+
+`argocd.demo.luccao.online` points at a CloudFront distribution
+(`terraform/envs/dev/cloudfront.tf`). CloudFront forwards to the shared ALB at
+`argocd-origin.demo.luccao.online`, adding an `X-Origin-Verify` header; Argo
+CD's ALB rule requires that header, so requests that skip CloudFront get a 404.
+Nothing is cached.
+
+The hostnames and the header live in one place,
+`terraform/envs/dev/argocd-values.yaml` (`global.domain`,
+`server.ingress.hostname` and the `conditions.argocd-server` annotation).
+Terraform reads them from there, so after changing any of them, push (Argo CD
+updates the Ingress) and run `terraform apply` (CloudFront follows).
+
+The header value is in Git. Anyone who can read this repo can send it and skip
+CloudFront, so it keeps out scanners rather than a determined visitor.
+
+**Switching a cluster built before CloudFront.** external-dns owns the old
+`argocd.` record and would delete one Terraform writes over it. So:
+
+1. Push. Argo CD moves its Ingress to `argocd-origin.`; external-dns removes
+   `argocd.` and creates `argocd-origin.` (about a minute).
+2. `terraform apply` in `terraform/envs/dev`: CloudFront, then `argocd.` as an
+   alias to it. A new distribution takes 5-10 minutes to deploy.
+
+A fresh build needs no order: Terraform creates `argocd.`, and no Ingress
+claims it.
