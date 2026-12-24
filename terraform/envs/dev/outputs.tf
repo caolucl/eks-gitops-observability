@@ -68,3 +68,12 @@ output "service_urls" {
     grafana     = "https://grafana.${var.domain_name}"
   }
 }
+
+# Loki on S3 -- fed into argocd/apps/loki.yaml's Helm values.
+output "loki_bucket_name" {
+  value = module.loki_storage.bucket_name
+}
+
+output "loki_role_arn" {
+  value = module.loki_storage.role_arn
+}

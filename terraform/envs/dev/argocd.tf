@@ -43,7 +43,9 @@ resource "helm_release" "argocd" {
   # aws_acm_certificate_validation: the shared ALB (created by Argo CD's apps)
   # uses that certificate, so on destroy everything in-cluster -- and with it
   # the ALB -- must be gone before Terraform deletes the certificate.
-  depends_on = [module.eks, module.vpc, aws_acm_certificate_validation.wildcard]
+  # module.loki_storage: Loki's bucket and role exist before Loki starts, and
+  # on destroy the bucket outlives Argo CD.
+  depends_on = [module.eks, module.vpc, aws_acm_certificate_validation.wildcard, module.loki_storage]
 }
 
 # The root "app of apps", read from argocd/root-app.yaml so that file stays

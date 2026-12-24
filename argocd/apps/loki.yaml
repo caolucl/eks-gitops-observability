@@ -2,10 +2,15 @@
 # prometheus.yaml). Logs are shipped to it by Alloy (argocd/apps/alloy.yaml).
 #
 # Sized for this dev cluster: Monolithic mode (one pod, everything in one
-# binary), logs on a gp3 volume, 7 days' retention, and the chart's memcached
-# caches, gateway and canary turned off -- they'd add several pods and gigabytes
-# of memory this cluster doesn't have. For production, use S3 storage with IRSA
-# and the SimpleScalable or Distributed mode.
+# binary), 7 days' retention, and the chart's memcached caches, gateway and
+# canary turned off -- they'd add several pods and gigabytes of memory this
+# cluster doesn't have.
+#
+# Logs are stored in S3. The bucket and the IAM role come from Terraform
+# (terraform/modules/loki-storage); Loki's ServiceAccount assumes the role
+# (IRSA), so there are no keys anywhere. The gp3 volume only holds the
+# write-ahead log and index files not yet shipped to S3. With S3 in place,
+# moving to the SimpleScalable or Distributed mode later is a values change.
 #
 # The Loki chart moved from grafana/helm-charts to grafana-community/helm-charts
 # in March 2026; this uses the community chart.
@@ -31,12 +36,19 @@ spec:
           commonConfig:
             replication_factor: 1
           storage:
-            type: filesystem
+            type: s3
+            bucketNames:
+              # terraform output loki_bucket_name. One bucket for both: the
+              # ruler keeps its files under rules/, apart from the chunks.
+              chunks: eks-gitops-observability-dev-loki-006321332454
+              ruler: eks-gitops-observability-dev-loki-006321332454
+            s3:
+              region: us-east-1
           schemaConfig:
             configs:
               - from: "2024-04-01"
                 store: tsdb
-                object_store: filesystem
+                object_store: s3
                 schema: v13
                 index:
                   prefix: loki_index_
@@ -45,13 +57,20 @@ spec:
             retention_period: 168h   # 7 days
           compactor:
             retention_enabled: true
-            delete_request_store: filesystem
+            delete_request_store: s3
+
+        # IRSA: terraform output loki_role_arn. The name is fixed because the
+        # role trusts only system:serviceaccount:monitoring:loki.
+        serviceAccount:
+          name: loki
+          annotations:
+            eks.amazonaws.com/role-arn: arn:aws:iam::006321332454:role/eks-gitops-observability-dev-loki
 
         singleBinary:
           replicas: 1                # the chart's default is 0
           persistence:
             enabled: true
-            size: 10Gi
+            size: 10Gi               # WAL and recent index only; logs live in S3
             storageClass: gp3
           resources:
             requests:
