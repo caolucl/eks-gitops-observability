@@ -18,6 +18,6 @@ resource "aws_route53_zone" "this" {
   comment = "eks-gitops-observability services (managed by terraform/global/dns)"
 
   lifecycle {
-    prevent_destroy = false
+    prevent_destroy = true
   }
 }
